@@ -250,7 +250,25 @@ export async function deepClone(node, sessionCache, options) {
 
   let clone
   try {
-    clone = node.cloneNode(false)
+    try {
+      clone = node.cloneNode(false)
+    } catch {
+      // ig-patch: cloning a DEFINED custom element runs its constructor, which
+      // storefront/theme components (gp-row, cart-drawer, …) fail when they query
+      // refs that are null on a detached clone. That throw would otherwise hit the
+      // outer catch below and hard-fail the whole node clone. It's expected and
+      // not fixable from here, so the throw IS the signal to fall back to an inert
+      // <div>: copy the attributes, never upgrade, and let the captured computed
+      // styles (not the tag) carry the visuals. Only crashing elements take this
+      // path — well-behaved custom elements clone normally above. Silent by
+      // design: it fires per component on a component-heavy page, so a warn would
+      // only be noise.
+      clone = document.createElement('div')
+      clone.setAttribute('data-snapdom-ce', (node.tagName || '').toLowerCase())
+      for (const attr of node.attributes) {
+        try { clone.setAttribute(attr.name, attr.value) } catch { /* read-only */ }
+      }
+    }
     // ROB-3: strip XML 1.0 invalid control characters from attribute values.
     // These characters are legal in HTML but rejected by XMLSerializer, breaking the SVG output.
     // Most common in data-* attributes with user-generated content.

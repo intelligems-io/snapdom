@@ -34,16 +34,28 @@ function getBaselineComputed(tagName, ns) {
 
   // Crear elemento del mismo tipo fuera del flujo visual
   const doc = document
-  const el = ns === 'http://www.w3.org/2000/svg'
-    ? doc.createElementNS(ns, tagName)
-    : doc.createElement(tagName)
 
   // Lo insertamos de forma que el UA pueda computar estilos, pero sin afectar layout
   // (un shadowRoot vacío temporal funciona bien)
   const holder = doc.createElement('div')
   holder.style.cssText = 'position:absolute;left:-99999px;top:-99999px;contain:strict;display:block;'
-  holder.appendChild(el)
   doc.documentElement.appendChild(holder)
+  // ig-patch: a DEFINED custom element instantiates + connects here, running its
+  // constructor/connectedCallback — the same throw handled in clone.js by cloning
+  // it as a <div>. Probe the real element for an accurate baseline; on throw, fall
+  // back to a <div> probe, matching how the element is cloned so the default-vs-
+  // computed omission stays consistent. Silent — expected.
+  let el
+  try {
+    el = ns === 'http://www.w3.org/2000/svg'
+      ? doc.createElementNS(ns, tagName)
+      : doc.createElement(tagName)
+    holder.appendChild(el)
+  } catch {
+    holder.replaceChildren()
+    el = doc.createElement('div')
+    holder.appendChild(el)
+  }
 
   const cs = getComputedStyle(el)
   const base = {}

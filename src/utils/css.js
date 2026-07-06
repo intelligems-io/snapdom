@@ -71,9 +71,21 @@ export function getDefaultStyleForTag(tagName) {
     document.body.appendChild(sandbox)
   }
 
-  const el = document.createElement(tagName)
-  el.style.all = 'initial'
-  sandbox.appendChild(el)
+  // ig-patch: a DEFINED custom element runs its constructor/connectedCallback when
+  // created + appended here — the same throw handled in clone.js. Probe the real
+  // element for accurate defaults; on throw, fall back to a <div> probe, matching
+  // how the element is cloned. Silent — expected.
+  let el
+  try {
+    el = document.createElement(tagName)
+    el.style.all = 'initial'
+    sandbox.appendChild(el)
+  } catch {
+    if (el?.parentNode) el.remove()
+    el = document.createElement('div')
+    el.style.all = 'initial'
+    sandbox.appendChild(el)
+  }
 
   const styles = getComputedStyle(el)
   const defaults = {}
