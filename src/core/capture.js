@@ -190,8 +190,19 @@ export async function captureDOM(element, options) {
       const csEl = getStyle(state.element)
 
       const rect = state.element.getBoundingClientRect()
-      let w0 = Math.max(1, limitDecimals(state.element.offsetWidth || parseFloat(csEl.width) || rect.width || 1))
-      let h0 = Math.max(1, limitDecimals(state.element.offsetHeight || parseFloat(csEl.height) || rect.height || 1))
+      const ow = state.element.offsetWidth
+      const oh = state.element.offsetHeight
+      // ig-patch: prefer the fractional getBoundingClientRect size over the
+      // integer offsetWidth for sub-pixel precision — a rounded-down width can
+      // wrap text in the raster on a shrink-to-fit box. getBoundingClientRect is
+      // transform/zoom-inclusive while offsetWidth is the untransformed layout
+      // size snapdom rasterizes at, so only trust the fractional value when the
+      // two agree to within rounding; a scaling transform makes them diverge and
+      // there offsetWidth is the truth.
+      const pw = Math.abs(rect.width - ow) < 1 ? rect.width : ow
+      const ph = Math.abs(rect.height - oh) < 1 ? rect.height : oh
+      let w0 = Math.max(1, limitDecimals(pw || parseFloat(csEl.width) || rect.width || 1))
+      let h0 = Math.max(1, limitDecimals(ph || parseFloat(csEl.height) || rect.height || 1))
       // body/documentElement: measure clone in-document to get true content height (Chrome clamps offset/scroll)
       // Use element's ownerDocument for iframe support (#371)
       const elDoc = state.element.ownerDocument || document
