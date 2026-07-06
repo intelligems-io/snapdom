@@ -290,9 +290,15 @@ async function inlineImportsAndRewrite(cssText, ownerHref, useProxy) {
     let out = ''
     let last = 0
     let m
-    while ((m = IMPORT_ANY_RE.exec(text))) {
+    // ig-patch: IMPORT_ANY_RE is a module-level /g regex. Using it here while
+    // resolveOnce() recurses (and awaits) clobbers its shared lastIndex — the
+    // outer loop then re-scans from the top, re-hits an already-visited @import,
+    // and drops it as "circular" (e.g. Inter never embeds). Use a per-call
+    // instance so recursion/concurrency can't corrupt this scan.
+    const re = new RegExp(IMPORT_ANY_RE.source, IMPORT_ANY_RE.flags)
+    while ((m = re.exec(text))) {
       out += text.slice(last, m.index)
-      last = IMPORT_ANY_RE.lastIndex
+      last = re.lastIndex
 
       const rawUrl = (m[2] || m[4] || '').trim()
       const absUrl = normalizeUrl(rawUrl, baseHref)
