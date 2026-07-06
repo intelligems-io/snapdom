@@ -37,7 +37,16 @@ export function lineClamp(el) {
   if (!isPlainTextContainer(el)) return () => {}
 
   const cs = getComputedStyle(el)
-  const targetH = Math.round(usedLineHeightPx(cs) * lines + vpad(cs))
+  // ig-patch: the element declares -webkit-line-clamp, so its own clientHeight IS
+  // the browser's exact clamped N-line box — content + padding, same basis as the
+  // scrollHeight compared below — captured here before the binary search mutates
+  // the text. The line-height×N + padding estimate uses a flat 1.2 for
+  // `line-height: normal` and undershoots the real font-metric line height, so a
+  // title that exactly fills N lines reads as 1px over and gets truncated though
+  // it fits. Fall back to the estimate only when clientHeight is unavailable
+  // (0 — e.g. an unrendered element), so this is never worse than the formula.
+  const targetH =
+    el.clientHeight || Math.round(usedLineHeightPx(cs) * lines + vpad(cs))
 
   const original = el.textContent ?? ''
   // Guarda para restaurar
