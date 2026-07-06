@@ -254,7 +254,12 @@ export async function inlineAllStyles(source, clone, sessionOrCtx, opts) {
   if (isFlexOrGridItem(source)) {
     const mw = pre.getPropertyValue('min-width')
     if (!mw || mw === 'auto' || mw === '0px') {
-      snap['min-width'] = '0px'
+      // ig-patch: min-width:0 lets the raster's flex re-layout collapse
+      // shrink-to-fit items far below what the user sees (badges wrap, tags
+      // vanish). Floor at the live used width instead — a concrete value that
+      // resolves consistently in foreignObject AND preserves the box size.
+      const used = source.getBoundingClientRect().width
+      snap['min-width'] = used > 0 ? `${used}px` : '0px'
     }
   }
 
